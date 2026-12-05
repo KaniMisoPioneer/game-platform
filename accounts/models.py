@@ -64,3 +64,54 @@ class Player(AbstractBaseUser):
     def __str__(self):
         return self.username
 
+class PlayerProfile(models.Model):
+    player = models.OneToOneField(
+        Player,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="profile"
+    )
+
+    display_name = models.CharField(max_length=50)
+    avatar_url = models.TextField(null=True, blank=True)
+    description = models.TextField(null=True, blank=True)
+
+    class Meta:
+        db_table = "player_profile"
+
+
+class Role(models.Model):
+    role_id = models.SmallAutoField(primary_key=True)
+    name = models.CharField(max_length=30, unique=True)
+    description = models.CharField(
+        max_length=255,
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        db_table = "role"
+
+    def __str__(self):
+        return self.name
+
+
+class PlayerRole(models.Model):
+    player = models.ForeignKey(
+        Player,
+        on_delete=models.CASCADE
+    )
+
+    role = models.ForeignKey(
+        Role,
+        on_delete=models.CASCADE
+    )
+
+    class Meta:
+        db_table = "player_role"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["player", "role"],
+                name="uq_player_role"
+            )
+        ]
