@@ -283,6 +283,37 @@ class QueueEntry(models.Model):
         return f"{self.player.username} — {self.status}"
 
 
+class MatchTeam(models.Model):
+    match = models.ForeignKey(
+        Match,
+        on_delete=models.CASCADE,
+        related_name="sides"
+    )
+    side_number = models.PositiveSmallIntegerField()
+    team = models.ForeignKey(
+        "teams.Team",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="match_sides"
+    )
+
+    class Meta:
+        db_table = "match_team"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "side_number"],
+                name="uq_match_side"
+            ),
+            models.CheckConstraint(
+                condition=Q(side_number__in=[1, 2]),
+                name="ck_match_team_side"
+            )
+        ]
+
+    def __str__(self):
+        return f"Match #{self.match_id}, side {self.side_number}"
+
 
 class MatchParticipant(models.Model):
     match = models.ForeignKey(
