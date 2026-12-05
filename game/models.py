@@ -369,3 +369,43 @@ class MatchParticipant(models.Model):
 
     def __str__(self):
         return f"{self.player.username} — Match #{self.match_id}"
+
+
+class Penalty(models.Model):
+    penalty_id = models.BigAutoField(primary_key=True)
+    player = models.ForeignKey(
+        Player,
+        on_delete=models.PROTECT,
+        related_name="penalties"
+    )
+    match = models.ForeignKey(
+        Match,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="penalties"
+    )
+    issued_by = models.ForeignKey(
+        Player,
+        on_delete=models.PROTECT,
+        related_name="issued_penalties"
+    )
+    reason = models.TextField()
+    issued_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "penalty"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(expires_at__isnull=True) |
+                    Q(expires_at__gte=F("issued_at"))
+                ),
+                name="ck_penalty_dates"
+            )
+        ]
+        ordering = ["-issued_at"]
+
+    def __str__(self):
+        return f"Penalty #{self.penalty_id}: {self.player.username}"
