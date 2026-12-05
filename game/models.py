@@ -112,3 +112,229 @@ class RankTier(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class PlayerRankHistory(models.Model):
+    rank_history_id = models.BigAutoField(primary_key=True)
+    player = models.ForeignKey(
+        Player,
+        on_delete=models.CASCADE,
+        related_name="rank_history"
+    )
+    season = models.ForeignKey(
+        Season,
+        on_delete=models.CASCADE,
+        related_name="rank_history"
+    )
+    rank = models.ForeignKey(
+        RankTier,
+        on_delete=models.PROTECT,
+        related_name="player_history"
+    )
+    achieved_at = models.DateTimeField(auto_now_add=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "player_rank_history"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["player", "season"],
+                condition=Q(ended_at__isnull=True),
+                name="uq_current_player_rank"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(ended_at__isnull=True) |
+                    Q(ended_at__gte=F("achieved_at"))
+                ),
+                name="ck_player_rank_dates"
+            )
+        ]
+        ordering = ["-achieved_at"]
+
+    def __str__(self):
+        return f"{self.player.username} — {self.rank.name}"
+
+
+class Match(models.Model):
+    class MatchType(models.TextChoices):
+        RANKED = "RANKED", "Рейтинговый"
+        TOURNAMENT = "TOURNAMENT", "Турнирный"
+
+    class Status(models.TextChoices):
+        SCHEDULED = "SCHEDULED", "Запланирован"
+        IN_PROGRESS = "IN_PROGRESS", "Идёт"
+        COMPLETED = "COMPLETED", "Завершён"
+        CANCELLED = "CANCELLED", "Отменён"
+
+    match_id = models.BigAutoField(primary_key=True)
+    season = models.ForeignKey(
+        Season,
+        on_delete=models.PROTECT,
+        related_name="matches"
+    )
+    region = models.ForeignKey(
+        Region,
+        on_delete=models.PROTECT,
+        related_name="matches"
+    )
+    match_type = models.CharField(max_length=10, choices=MatchType.choices)
+    status = models.CharField(
+        max_length=12,
+        choices=Status.choices,
+        default=Status.SCHEDULED
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    winner_side = models.PositiveSmallIntegerField(null=True, blank=True)
+    confirmed_by = models.ForeignKey(
+        Player,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="confirmed_matches"
+    )
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "match"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(winner_side__isnull=True) |
+                          Q(winner_side__in=[1, 2]),
+                name="ck_match_winner_side"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(ended_at__isnull=True) |
+                    Q(started_at__isnull=False, ended_at__gte=F("started_at"))
+                ),
+                name="ck_match_dates"
+            )
+        ]
+
+    def __str__(self):
+        return f"Match #{self.match_id}"
+
+
+class QueueEntry(models.Model):
+    class Status(models.TextChoices):
+        WAITING = "WAITING", "Ожидает"
+        MATCHED = "MATCHED", "Матч найден"
+        CANCELLED = "CANCELLED", "Отменена"
+        EXPIRED = "EXPIRED", "Истекла"
+
+    queue_entry_id = models.BigAutoField(primary_key=True)
+    player = models.ForeignKey(
+        Player,
+        on_delete=models.CASCADE,
+        related_name="queue_entries"
+    )
+    region = models.ForeignKey(
+        Region,
+        on_delete=models.PROTECT,
+        related_name="queue_entries"
+    )
+    rating_at_entry = models.DecimalField(max_digits=8, decimal_places=3)
+    max_ping_ms = models.PositiveIntegerField()
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.WAITING
+    )
+    queued_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    match = models.ForeignKey(
+        Match,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="queue_entries"
+    )
+
+    class Meta:
+        db_table = "queue_entry"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["player"],
+                condition=Q(status="WAITING"),
+                name="uq_player_waiting_queue"
+            ),
+            models.CheckConstraint(
+                condition=Q(rating_at_entry__gt=0),
+                name="ck_queue_rating_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(max_ping_ms__gt=0),
+                name="ck_queue_ping_positive"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(closed_at__isnull=True) |
+                    Q(closed_at__gte=F("queued_at"))
+                ),
+                name="ck_queue_dates"
+            )
+        ]
+        ordering = ["queued_at"]
+
+    def __str__(self):
+        return f"{self.player.username} — {self.status}"
+
+
+
+class MatchParticipant(models.Model):
+    match = models.ForeignKey(
+        Match,
+        on_delete=models.CASCADE,
+        related_name="participants"
+    )
+    player = models.ForeignKey(
+        Player,
+        on_delete=models.PROTECT,
+        related_name="match_participations"
+    )
+    side_number = models.PositiveSmallIntegerField()
+
+    rating_before = models.DecimalField(
+        max_digits=8, decimal_places=3,
+        null=True, blank=True
+    )
+    rating_deviation_before = models.DecimalField(
+        max_digits=8, decimal_places=3,
+        null=True, blank=True
+    )
+    volatility_before = models.DecimalField(
+        max_digits=8, decimal_places=6,
+        null=True, blank=True
+    )
+
+    rating_after = models.DecimalField(
+        max_digits=8, decimal_places=3,
+        null=True, blank=True
+    )
+    rating_deviation_after = models.DecimalField(
+        max_digits=8, decimal_places=3,
+        null=True, blank=True
+    )
+    volatility_after = models.DecimalField(
+        max_digits=8, decimal_places=6,
+        null=True, blank=True
+    )
+
+    class Meta:
+        db_table = "match_participant"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "player"],
+                name="uq_match_participant"
+            ),
+            models.CheckConstraint(
+                condition=Q(side_number__in=[1, 2]),
+                name="ck_match_participant_side"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.player.username} — Match #{self.match_id}"
