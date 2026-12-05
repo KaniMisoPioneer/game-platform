@@ -113,3 +113,39 @@ class TournamentRegistration(models.Model):
 
     def __str__(self):
         return f"{self.team.name} — {self.tournament.name}"
+
+
+class TournamentRegistrationParticipant(models.Model):
+    registration = models.ForeignKey(
+        TournamentRegistration,
+        on_delete=models.CASCADE,
+        related_name="participants"
+    )
+    player = models.ForeignKey(
+        Player,
+        on_delete=models.PROTECT,
+        related_name="tournament_registrations"
+    )
+    member_role = models.CharField(
+        max_length=10,
+        choices=[
+            ("CAPTAIN", "Капитан"),
+            ("MEMBER", "Участник")
+        ],
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        db_table = "tournament_registration_participant"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["registration", "player"],
+                name="uq_registration_player"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.player.username} — {self.registration}"
+
+
