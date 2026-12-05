@@ -149,3 +149,103 @@ class TournamentRegistrationParticipant(models.Model):
         return f"{self.player.username} — {self.registration}"
 
 
+class TournamentMatch(models.Model):
+    class BracketType(models.TextChoices):
+        UPPER = "UPPER", "Верхняя сетка"
+        LOWER = "LOWER", "Нижняя сетка"
+        FINAL = "FINAL", "Финал"
+
+    tournament_match_id = models.BigAutoField(primary_key=True)
+    tournament = models.ForeignKey(
+        Tournament,
+        on_delete=models.CASCADE,
+        related_name="bracket_matches"
+    )
+    match = models.OneToOneField(
+        "game.Match",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="tournament_match"
+    )
+    round_number = models.PositiveSmallIntegerField()
+    position_number = models.PositiveSmallIntegerField()
+    bracket_type = models.CharField(
+        max_length=5,
+        choices=BracketType.choices,
+        default=BracketType.UPPER
+    )
+
+    class Meta:
+        db_table = "tournament_match"
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "tournament",
+                    "bracket_type",
+                    "round_number",
+                    "position_number"
+                ],
+                name="uq_tournament_bracket_position"
+            ),
+            models.CheckConstraint(
+                condition=Q(round_number__gt=0),
+                name="ck_tournament_match_round"
+            ),
+            models.CheckConstraint(
+                condition=Q(position_number__gt=0),
+                name="ck_tournament_match_position"
+            )
+        ]
+        ordering = ["bracket_type", "round_number", "position_number"]
+
+    def __str__(self):
+        return (
+            f"{self.tournament.name}: "
+            f"{self.bracket_type}, round {self.round_number}"
+        )
+
+
+class TournamentMatchRoute(models.Model):
+    class Outcome(models.TextChoices):
+        WINNER = "WINNER", "Победитель"
+        LOSER = "LOSER", "Проигравший"
+
+    source_tournament_match = models.ForeignKey(
+        TournamentMatch,
+        on_delete=models.CASCADE,
+        related_name="outgoing_routes"
+    )
+    outcome = models.CharField(max_length=6, choices=Outcome.choices)
+    target_tournament_match = models.ForeignKey(
+        TournamentMatch,
+        on_delete=models.CASCADE,
+        related_name="incoming_routes"
+    )
+    target_side_number = models.PositiveSmallIntegerField()
+
+    class Meta:
+        db_table = "tournament_match_route"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_tournament_match", "outcome"],
+                name="uq_tournament_match_outcome"
+            ),
+            models.CheckConstraint(
+                condition=Q(target_side_number__in=[1, 2]),
+                name="ck_tournament_route_target_side"
+            ),
+            models.CheckConstraint(
+                condition=~Q(
+                    source_tournament_match=F("target_tournament_match")
+                ),
+                name="ck_tournament_route_not_self"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"Match #{self.source_tournament_match_id} "
+            f"({self.outcome}) -> "
+            f"Match #{self.target_tournament_match_id}"
+        )
