@@ -32,8 +32,6 @@ INSTALLED_APPS = [
 
     "accounts",
     "game",
-    "teams",
-    "tournaments",
     "analytics",
     "backup",
 ]

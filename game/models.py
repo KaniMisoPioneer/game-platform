@@ -163,10 +163,6 @@ class PlayerRankHistory(models.Model):
 
 
 class Match(models.Model):
-    class MatchType(models.TextChoices):
-        RANKED = "RANKED", "Рейтинговый"
-        TOURNAMENT = "TOURNAMENT", "Турнирный"
-
     class Status(models.TextChoices):
         SCHEDULED = "SCHEDULED", "Запланирован"
         IN_PROGRESS = "IN_PROGRESS", "Идёт"
@@ -184,7 +180,6 @@ class Match(models.Model):
         on_delete=models.PROTECT,
         related_name="matches"
     )
-    match_type = models.CharField(max_length=10, choices=MatchType.choices)
     status = models.CharField(
         max_length=12,
         choices=Status.choices,
@@ -368,23 +363,16 @@ class QueueEntry(models.Model):
         return f"{self.player.username} — {self.status}"
 
 
-class MatchTeam(models.Model):
+class MatchSide(models.Model):
     match = models.ForeignKey(
         Match,
         on_delete=models.CASCADE,
         related_name="sides"
     )
     side_number = models.PositiveSmallIntegerField()
-    team = models.ForeignKey(
-        "teams.Team",
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="match_sides"
-    )
 
     class Meta:
-        db_table = "match_team"
+        db_table = "match_side"
         constraints = [
             models.UniqueConstraint(
                 fields=["match", "side_number"],
@@ -392,7 +380,7 @@ class MatchTeam(models.Model):
             ),
             models.CheckConstraint(
                 condition=Q(side_number__in=[1, 2]),
-                name="ck_match_team_side"
+                name="ck_match_side_number"
             )
         ]
 
