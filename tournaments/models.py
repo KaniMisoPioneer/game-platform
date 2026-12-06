@@ -1,4 +1,3 @@
-
 from django.db import models
 from django.db.models import F, Q
 
@@ -110,6 +109,12 @@ class TournamentRegistration(models.Model):
             )
         ]
         ordering = ["seed", "registered_at"]
+        indexes = [
+            models.Index(
+                fields=["tournament", "status"],
+                name="ix_reg_tournament_status"
+            )
+        ]
 
     def __str__(self):
         return f"{self.team.name} — {self.tournament.name}"
@@ -240,6 +245,10 @@ class TournamentMatchRoute(models.Model):
                     source_tournament_match=F("target_tournament_match")
                 ),
                 name="ck_tournament_route_not_self"
+            ),
+            models.UniqueConstraint(
+                fields=["target_tournament_match", "target_side_number"],
+                name="uq_tournament_route_target"
             )
         ]
 

@@ -1,5 +1,9 @@
 from django.db import models
-from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
+from django.contrib.auth.models import (
+    AbstractBaseUser,
+    BaseUserManager,
+    PermissionsMixin
+)
 
 
 class PlayerManager(BaseUserManager):
@@ -25,6 +29,13 @@ class PlayerManager(BaseUserManager):
 
     def create_superuser(self, username, email, password=None, **extra_fields):
         extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+
+        if extra_fields.get("is_staff") is not True:
+            raise ValueError("Superuser must have is_staff=True")
+
+        if extra_fields.get("is_superuser") is not True:
+            raise ValueError("Superuser must have is_superuser=True")
 
         return self.create_user(
             username,
@@ -34,7 +45,7 @@ class PlayerManager(BaseUserManager):
         )
 
 
-class Player(AbstractBaseUser):
+class Player(AbstractBaseUser, PermissionsMixin):
     player_id = models.BigAutoField(primary_key=True)
 
     username = models.CharField(max_length=32, unique=True)

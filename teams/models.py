@@ -1,5 +1,6 @@
 from django.db import models
 from accounts.models import Player
+from django.db.models import Q
 
 
 class Team(models.Model):
@@ -18,6 +19,12 @@ class Team(models.Model):
 
     class Meta:
         db_table = "team"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=["ACTIVE", "DISBANDED"]),
+                name="ck_team_status"
+            )
+        ]
 
     def __str__(self):
         return self.name
@@ -69,9 +76,20 @@ class TeamMembership(models.Model):
                     models.Q(left_at__gte=models.F("joined_at"))
                 ),
                 name="ck_team_membership_dates"
+            ),
+            models.CheckConstraint(
+                condition=Q(member_role__in=["CAPTAIN", "MEMBER"]),
+                name="ck_team_member_role"
             )
         ]
         ordering = ["joined_at"]
+        indexes = [
+            models.Index(
+                fields=["team"],
+                condition=Q(left_at__isnull=True),
+                name="ix_team_active_members"
+            )
+        ]
 
     def __str__(self):
         return f"{self.player.username} — {self.team.name}"

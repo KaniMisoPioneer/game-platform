@@ -151,6 +151,12 @@ class PlayerRankHistory(models.Model):
             )
         ]
         ordering = ["-achieved_at"]
+        indexes = [
+            models.Index(
+                fields=["player", "-achieved_at"],
+                name="ix_rank_player_date"
+            )
+        ]
 
     def __str__(self):
         return f"{self.player.username} — {self.rank.name}"
@@ -211,6 +217,58 @@ class Match(models.Model):
                     Q(started_at__isnull=False, ended_at__gte=F("started_at"))
                 ),
                 name="ck_match_dates"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(confirmed_by__isnull=True, confirmed_at__isnull=True) |
+                    Q(confirmed_by__isnull=False, confirmed_at__isnull=False)
+                ),
+                name="ck_match_confirmation_pair"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(status="SCHEDULED") |
+                    Q(started_at__isnull=True, ended_at__isnull=True)
+                ),
+                name="ck_scheduled_match_dates"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(status="IN_PROGRESS") |
+                    Q(started_at__isnull=False, ended_at__isnull=True)
+                ),
+                name="ck_in_progress_match_dates"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(status="COMPLETED") |
+                    Q(
+                        started_at__isnull=False,
+                        ended_at__isnull=False,
+                        winner_side__isnull=False,
+                        confirmed_by__isnull=False,
+                        confirmed_at__isnull=False,
+                        confirmed_at__gte=F("ended_at")
+                    )
+                ),
+                name="ck_completed_match_result"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(status="CANCELLED") |
+                    Q(
+                        winner_side__isnull=True,
+                        confirmed_by__isnull=True,
+                        confirmed_at__isnull=True
+                    )
+                ),
+                name="ck_cancelled_match_result"
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["season", "status", "-created_at"],
+                name="ix_match_season_status_date"
             )
         ]
 
@@ -275,9 +333,36 @@ class QueueEntry(models.Model):
                     Q(closed_at__gte=F("queued_at"))
                 ),
                 name="ck_queue_dates"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        status="WAITING",
+                        closed_at__isnull=True,
+                        match__isnull=True
+                    ) |
+                    Q(
+                        status="MATCHED",
+                        closed_at__isnull=False,
+                        match__isnull=False
+                    ) |
+                    Q(
+                        status__in=["CANCELLED", "EXPIRED"],
+                        closed_at__isnull=False,
+                        match__isnull=True
+                    )
+                ),
+                name="ck_queue_status_consistency"
             )
         ]
         ordering = ["queued_at"]
+        indexes = [
+            models.Index(
+                fields=["region", "rating_at_entry", "queued_at"],
+                condition=Q(status="WAITING"),
+                name="ix_queue_wait_region_rate"
+            )
+        ]
 
     def __str__(self):
         return f"{self.player.username} — {self.status}"
@@ -364,6 +449,64 @@ class MatchParticipant(models.Model):
             models.CheckConstraint(
                 condition=Q(side_number__in=[1, 2]),
                 name="ck_match_participant_side"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        rating_before__isnull=True,
+                        rating_deviation_before__isnull=True,
+                        volatility_before__isnull=True
+                    ) |
+                    Q(
+                        rating_before__isnull=False,
+                        rating_deviation_before__isnull=False,
+                        volatility_before__isnull=False
+                    )
+                ),
+                name="ck_match_rating_before_complete"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        rating_after__isnull=True,
+                        rating_deviation_after__isnull=True,
+                        volatility_after__isnull=True
+                    ) |
+                    Q(
+                        rating_after__isnull=False,
+                        rating_deviation_after__isnull=False,
+                        volatility_after__isnull=False
+                    )
+                ),
+                name="ck_match_rating_after_complete"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(rating_deviation_before__isnull=True) |
+                    Q(rating_deviation_before__gt=0)
+                ),
+                name="ck_match_rd_before_positive"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(volatility_before__isnull=True) |
+                    Q(volatility_before__gt=0)
+                ),
+                name="ck_match_volatility_before_positive"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(rating_deviation_after__isnull=True) |
+                    Q(rating_deviation_after__gt=0)
+                ),
+                name="ck_match_rd_after_positive"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(volatility_after__isnull=True) |
+                    Q(volatility_after__gt=0)
+                ),
+                name="ck_match_volatility_after_positive"
             )
         ]
 
@@ -406,6 +549,12 @@ class Penalty(models.Model):
             )
         ]
         ordering = ["-issued_at"]
+        indexes = [
+            models.Index(
+                fields=["player", "-issued_at"],
+                name="ix_penalty_player_date"
+            )
+        ]
 
     def __str__(self):
         return f"Penalty #{self.penalty_id}: {self.player.username}"
