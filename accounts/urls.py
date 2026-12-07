@@ -2,6 +2,7 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 
 from . import views
+from .models import Player
 
 app_name = "accounts"
 
@@ -12,4 +13,29 @@ urlpatterns = [
     ), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("", views.home_view, name="home"),
+    path(
+        "password-change/",
+        auth_views.PasswordChangeView.as_view(
+            template_name="accounts/password_change.html",
+            success_url="/accounts/password-change/done/"
+        ),
+        name="password_change"
+    ),
+    path(
+        "password-change/done/",
+        auth_views.PasswordChangeDoneView.as_view(
+            template_name="accounts/password_change_done.html"
+        ),
+        name="password_change_done"
+    ),
+    path(
+        "players/<int:player_id>/block/",
+        views.block_player_view,
+        name="block_player"
+    ),
+    path(
+        "players/<int:player_id>/assign-role/",
+        views.assign_role_view,
+        name="assign_role"
+    ),
 ]
