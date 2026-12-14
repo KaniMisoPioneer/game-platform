@@ -1,5 +1,7 @@
+
 from django.db import models
 from django.db.models import F, Q
+
 from accounts.models import Player
 
 
@@ -60,9 +62,8 @@ class PlayerSeasonStats(models.Model):
         on_delete=models.CASCADE,
         related_name="player_stats"
     )
-    rating = models.DecimalField(max_digits=8, decimal_places=3)
-    rating_deviation = models.DecimalField(max_digits=8, decimal_places=3)
-    volatility = models.DecimalField(max_digits=8, decimal_places=6)
+    rating_mu = models.DecimalField(max_digits=8, decimal_places=3)
+    rating_sigma = models.DecimalField(max_digits=8, decimal_places=3)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -73,12 +74,8 @@ class PlayerSeasonStats(models.Model):
                 name="uq_player_season_stats"
             ),
             models.CheckConstraint(
-                condition=Q(rating_deviation__gt=0),
-                name="ck_player_stats_rd_positive"
-            ),
-            models.CheckConstraint(
-                condition=Q(volatility__gt=0),
-                name="ck_player_stats_volatility_positive"
+                condition=Q(rating_sigma__gt=0),
+                name="ck_player_stats_sigma_positive"
             )
         ]
 
@@ -189,14 +186,18 @@ class Match(models.Model):
     started_at = models.DateTimeField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
     winner_side = models.PositiveSmallIntegerField(null=True, blank=True)
-    confirmed_by = models.ForeignKey(
-        Player,
-        on_delete=models.PROTECT,
+
+    result_received_at = models.DateTimeField(null=True, blank=True)
+    external_match_id = models.CharField(
+        max_length=128,
         null=True,
-        blank=True,
-        related_name="confirmed_matches"
+        blank=True
     )
-    confirmed_at = models.DateTimeField(null=True, blank=True)
+    result_source = models.CharField(
+        max_length=50,
+        null=True,
+        blank=True
+    )
 
     class Meta:
         db_table = "match"
@@ -215,10 +216,15 @@ class Match(models.Model):
             ),
             models.CheckConstraint(
                 condition=(
-                    Q(confirmed_by__isnull=True, confirmed_at__isnull=True) |
-                    Q(confirmed_by__isnull=False, confirmed_at__isnull=False)
+                    Q(external_match_id__isnull=True, result_source__isnull=True) |
+                    Q(external_match_id__isnull=False, result_source__isnull=False)
                 ),
-                name="ck_match_confirmation_pair"
+                name="ck_match_external_result_pair"
+            ),
+            models.UniqueConstraint(
+                fields=["result_source", "external_match_id"],
+                condition=Q(external_match_id__isnull=False),
+                name="uq_match_external_id"
             ),
             models.CheckConstraint(
                 condition=(
@@ -240,10 +246,8 @@ class Match(models.Model):
                     Q(
                         started_at__isnull=False,
                         ended_at__isnull=False,
-                        winner_side__isnull=False,
-                        confirmed_by__isnull=False,
-                        confirmed_at__isnull=False,
-                        confirmed_at__gte=F("ended_at")
+                        result_received_at__isnull=False,
+                        result_received_at__gte=F("ended_at")
                     )
                 ),
                 name="ck_completed_match_result"
@@ -253,8 +257,9 @@ class Match(models.Model):
                     ~Q(status="CANCELLED") |
                     Q(
                         winner_side__isnull=True,
-                        confirmed_by__isnull=True,
-                        confirmed_at__isnull=True
+                        result_received_at__isnull=True,
+                        external_match_id__isnull=True,
+                        result_source__isnull=True
                     )
                 ),
                 name="ck_cancelled_match_result"
@@ -401,30 +406,17 @@ class MatchParticipant(models.Model):
     )
     side_number = models.PositiveSmallIntegerField()
 
-    rating_before = models.DecimalField(
-        max_digits=8, decimal_places=3,
-        null=True, blank=True
+    rating_mu_before = models.DecimalField(
+        max_digits=8, decimal_places=3, null=True, blank=True
     )
-    rating_deviation_before = models.DecimalField(
-        max_digits=8, decimal_places=3,
-        null=True, blank=True
+    rating_sigma_before = models.DecimalField(
+        max_digits=8, decimal_places=3, null=True, blank=True
     )
-    volatility_before = models.DecimalField(
-        max_digits=8, decimal_places=6,
-        null=True, blank=True
+    rating_mu_after = models.DecimalField(
+        max_digits=8, decimal_places=3, null=True, blank=True
     )
-
-    rating_after = models.DecimalField(
-        max_digits=8, decimal_places=3,
-        null=True, blank=True
-    )
-    rating_deviation_after = models.DecimalField(
-        max_digits=8, decimal_places=3,
-        null=True, blank=True
-    )
-    volatility_after = models.DecimalField(
-        max_digits=8, decimal_places=6,
-        null=True, blank=True
+    rating_sigma_after = models.DecimalField(
+        max_digits=8, decimal_places=3, null=True, blank=True
     )
 
     class Meta:
@@ -441,14 +433,12 @@ class MatchParticipant(models.Model):
             models.CheckConstraint(
                 condition=(
                     Q(
-                        rating_before__isnull=True,
-                        rating_deviation_before__isnull=True,
-                        volatility_before__isnull=True
+                        rating_mu_before__isnull=True,
+                        rating_sigma_before__isnull=True
                     ) |
                     Q(
-                        rating_before__isnull=False,
-                        rating_deviation_before__isnull=False,
-                        volatility_before__isnull=False
+                        rating_mu_before__isnull=False,
+                        rating_sigma_before__isnull=False
                     )
                 ),
                 name="ck_match_rating_before_complete"
@@ -456,45 +446,29 @@ class MatchParticipant(models.Model):
             models.CheckConstraint(
                 condition=(
                     Q(
-                        rating_after__isnull=True,
-                        rating_deviation_after__isnull=True,
-                        volatility_after__isnull=True
+                        rating_mu_after__isnull=True,
+                        rating_sigma_after__isnull=True
                     ) |
                     Q(
-                        rating_after__isnull=False,
-                        rating_deviation_after__isnull=False,
-                        volatility_after__isnull=False
+                        rating_mu_after__isnull=False,
+                        rating_sigma_after__isnull=False
                     )
                 ),
                 name="ck_match_rating_after_complete"
             ),
             models.CheckConstraint(
                 condition=(
-                    Q(rating_deviation_before__isnull=True) |
-                    Q(rating_deviation_before__gt=0)
+                    Q(rating_sigma_before__isnull=True) |
+                    Q(rating_sigma_before__gt=0)
                 ),
-                name="ck_match_rd_before_positive"
+                name="ck_match_sigma_before_positive"
             ),
             models.CheckConstraint(
                 condition=(
-                    Q(volatility_before__isnull=True) |
-                    Q(volatility_before__gt=0)
+                    Q(rating_sigma_after__isnull=True) |
+                    Q(rating_sigma_after__gt=0)
                 ),
-                name="ck_match_volatility_before_positive"
-            ),
-            models.CheckConstraint(
-                condition=(
-                    Q(rating_deviation_after__isnull=True) |
-                    Q(rating_deviation_after__gt=0)
-                ),
-                name="ck_match_rd_after_positive"
-            ),
-            models.CheckConstraint(
-                condition=(
-                    Q(volatility_after__isnull=True) |
-                    Q(volatility_after__gt=0)
-                ),
-                name="ck_match_volatility_after_positive"
+                name="ck_match_sigma_after_positive"
             )
         ]
 
