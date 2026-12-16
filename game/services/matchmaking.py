@@ -93,22 +93,22 @@ def join_queue(player, region, ping_ms):
         if season is None:
             raise ValidationError("Нет активного сезона.")
 
-        stats = PlayerSeasonStats.objects.select_for_update().filter(
+        stats, created = PlayerSeasonStats.objects.select_for_update().get_or_create(
             player=locked_player,
             season=season,
-        ).first()
-
-        if stats is None:
-            raise ValidationError("У игрока отсутствует рейтинг в текущем сезоне.")
+            defaults={
+                "rating_mu": 1500,
+                "rating_sigma": 250,
+            }
+        )
 
         entry = QueueEntry.objects.create(
             player=locked_player,
             region=region_obj,
-            rating_at_entry=stats.rating,
+            rating_at_entry=stats.rating_mu - 3 * stats.rating_sigma,
             max_ping_ms=ping_ms,
         )
 
-    # Сразу после добавления игрока пробуем собрать матч.
     run_matchmaking(region_id)
 
     entry.refresh_from_db()
@@ -125,7 +125,6 @@ def leave_queue(player):
         raise ValidationError("Игрок не находится в очереди.")
 
     with transaction.atomic():
-        # Сериализуем изменение очереди и создание матчей в регионе.
         Region.objects.select_for_update().get(pk=region_id)
 
         locked_player = Player.objects.select_for_update().get(
@@ -163,8 +162,6 @@ def _find_players(entries, now):
         if len(candidates) < MATCH_SIZE:
             continue
 
-        # Обязательно включаем игрока, относительно которого
-        # рассчитывался диапазон рейтинга.
         selected = [anchor]
 
         selected.extend(
@@ -190,9 +187,6 @@ def balance_teams(entries):
     best_side_one = None
     best_side_two = None
 
-    # Перебираем все уникальные варианты распределения 5 на 5.
-    # Первого игрока всегда помещаем в первую сторону,
-    # чтобы не проверять зеркальные варианты повторно.
     for selected in combinations(entries[1:], TEAM_SIZE - 1):
         side_one = [first_player, *selected]
 
@@ -252,7 +246,6 @@ def _create_match(entries, region, season, now):
             "Не удалось получить рейтинги всех участников."
         )
 
-    # Матч считается начавшимся сразу после успешного подбора.
     match = Match.objects.create(
         season=season,
         region=region,
@@ -284,16 +277,13 @@ def _create_match(entries, region, season, now):
                     match=match,
                     player_id=entry.player_id,
                     side_number=side_number,
-
-                    rating_before=stat.rating,
-                    rating_deviation_before=stat.rating_deviation,
-                    volatility_before=stat.volatility,
+                    rating_mu_before=stat.rating_mu,
+                    rating_sigma_before=stat.rating_sigma,
                 )
             )
 
     MatchParticipant.objects.bulk_create(participants)
 
-    # Все десять записей очереди связываем с созданным матчем.
     for entry in entries:
         entry.status = QueueEntry.Status.MATCHED
         entry.match = match
@@ -319,8 +309,6 @@ def run_matchmaking(region):
     created_matches = []
 
     with transaction.atomic():
-        # Блокируем регион: два параллельных процесса
-        # не смогут одновременно подобрать одних игроков.
         region_obj = Region.objects.select_for_update().filter(
             pk=region_id
         ).first()
@@ -336,7 +324,6 @@ def run_matchmaking(region):
             raise ValidationError("Нет активного сезона.")
 
         while True:
-            # Блокируем ожидающие записи очереди.
             waiting_entries = list(
                 QueueEntry.objects.select_for_update()
                 .filter(
@@ -354,7 +341,6 @@ def run_matchmaking(region):
                 entry.player_id for entry in waiting_entries
             ]
 
-            # Исключаем заблокированных игроков.
             blocked_ids = set(
                 Player.objects.filter(
                     pk__in=player_ids,
@@ -362,8 +348,6 @@ def run_matchmaking(region):
                 ).values_list("pk", flat=True)
             )
 
-            # Игроки, уже участвующие в активных матчах,
-            # также не должны попадать в новый матч.
             busy_ids = set(
                 MatchParticipant.objects.filter(
                     player_id__in=player_ids,

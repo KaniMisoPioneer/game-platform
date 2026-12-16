@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Матч #{{ match.pk }}{% endblock %}
+
+{% block content %}
+<a href="{% url 'game:match_list' %}" class="back-link">
+    ← К списку матчей
+</a>
+
+<section class="card">
+    <h1>Матч #{{ match.pk }}</h1>
+
+    <div class="match-information">
+        <p><strong>Сезон:</strong> {{ match.season.name }}</p>
+        <p><strong>Регион:</strong> {{ match.region.name }}</p>
+        <p><strong>Статус:</strong> {{ match.get_status_display }}</p>
+        <p><strong>Создан:</strong> {{ match.created_at|date:"d.m.Y H:i" }}</p>
+
+        {% if match.started_at %}
+            <p><strong>Начало:</strong> {{ match.started_at|date:"d.m.Y H:i" }}</p>
+        {% endif %}
+
+        {% if match.ended_at %}
+            <p><strong>Завершён:</strong> {{ match.ended_at|date:"d.m.Y H:i" }}</p>
+        {% endif %}
+    </div>
+
+    {% if match.status == "COMPLETED" %}
+        <h2>
+            {% if match.winner_side %}
+                Победила сторона {{ match.winner_side }}
+            {% else %}
+                Ничья
+            {% endif %}
+        </h2>
+    {% endif %}
+</section>
+
+<div class="side-grid">
+    {% for side_number, participants in sides.items %}
+        <section class="card">
+            <h2>Сторона {{ side_number }}</h2>
+
+            {% if match.status == "COMPLETED" %}
+                {% if match.winner_side == side_number %}
+                    <p class="success-text">Победа</p>
+                {% elif match.winner_side == None %}
+                    <p>Ничья</p>
+                {% else %}
+                    <p class="danger-text">Поражение</p>
+                {% endif %}
+            {% endif %}
+
+            
+            {% for participant in participants %}
+                <div class="participant-card">
+                    <div>
+                        <strong>{{ participant.player.username }}</strong>
+                        <span>Игрок #{{ participant.player_id }}</span>
+                    </div>
+
+                    <div>
+                        <span>
+                            До матча: {{ participant.rating_mu_before|floatformat:1 }}
+                        </span>
+
+                        {% if participant.rating_mu_after != None %}
+                            <span>
+                                После матча: {{ participant.rating_mu_after|floatformat:1 }}
+                            </span>
+
+                            {% if participant.rating_change != None %}
+                                <span>
+                                    Изменение: {{ participant.rating_change|floatformat:1 }}
+                                </span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+
+                    <a href="{% url 'accounts:player_profile' participant.player_id %}">
+                        Профиль
+                    </a>
+                </div>
+            {% empty %}
+                <p>Участники отсутствуют.</p>
+            {% endfor %}
+
+        </section>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}{{ display_name }} — Профиль{% endblock %}
+
+{% block content %}
+
+<section class="profile-header">
+    <div class="profile-avatar">
+        {% if profile and profile.avatar_url %}
+            <img src="{{ profile.avatar_url }}" alt="Аватар">
+        {% else %}
+            {{ display_name|first|upper }}
+        {% endif %}
+    </div>
+
+    <div class="profile-info">
+        <p class="eyebrow">ПРОФИЛЬ ИГРОКА</p>
+        <h1>{{ display_name }}</h1>
+        <p class="profile-username">@{{ player.username }}</p>
+
+        <p class="profile-description">
+            {% if profile and profile.description %}
+                {{ profile.description|linebreaksbr }}
+            {% else %}
+                Игрок Game Platform
+            {% endif %}
+        </p>
+
+        <span class="status-label">
+            Зарегистрирован: {{ player.registered_at|date:"d.m.Y" }}
+        </span>
+    </div>
+</section>
+
+<section class="section-heading">
+    <h2>Рейтинг</h2>
+    <p>
+        {% if season %}
+            Сезон: {{ season.name }}
+        {% else %}
+            Сейчас нет активного сезона
+        {% endif %}
+    </p>
+</section>
+
+<div class="dashboard-grid">
+    <article class="dashboard-card">
+        <h3>Текущий ранг</h3>
+
+        {% if rank %}
+            <div class="profile-value">{{ rank.name }}</div>
+        {% else %}
+            <div class="profile-value">Нет ранга</div>
+        {% endif %}
+    </article>
+
+    <article class="dashboard-card">
+        <h3>TrueSkill μ</h3>
+
+        {% if season_stats %}
+            <div class="profile-value">
+                {{ season_stats.rating_mu|floatformat:3 }}
+            </div>
+        {% else %}
+            <div class="profile-value">—</div>
+        {% endif %}
+    </article>
+
+    <article class="dashboard-card">
+        <h3>TrueSkill σ</h3>
+
+        {% if season_stats %}
+            <div class="profile-value">
+                {{ season_stats.rating_sigma|floatformat:3 }}
+            </div>
+        {% else %}
+            <div class="profile-value">—</div>
+        {% endif %}
+    </article>
+</div>
+
+{% if conservative_rating != None %}
+    <p class="rating-caption">
+        Консервативный рейтинг: {{ conservative_rating|floatformat:3 }}
+    </p>
+{% endif %}
+
+<section class="section-heading">
+    <h2>Статистика</h2>
+    <p>Результаты за всё время</p>
+</section>
+
+<div class="dashboard-grid">
+    <article class="dashboard-card">
+        <h3>Матчи</h3>
+        <div class="profile-value">{{ total_matches }}</div>
+    </article>
+
+    <article class="dashboard-card">
+        <h3>Победы</h3>
+        <div class="profile-value success-text">{{ wins }}</div>
+    </article>
+
+    <article class="dashboard-card">
+        <h3>Поражения</h3>
+        <div class="profile-value danger-text">{{ losses }}</div>
+    </article>
+
+    <article class="dashboard-card">
+        <h3>Ничьи</h3>
+        <div class="profile-value">{{ draws }}</div>
+    </article>
+
+    <article class="dashboard-card">
+        <h3>Win rate</h3>
+        <div class="profile-value">{{ win_rate }}%</div>
+    </article>
+</div>
+
+<section class="section-heading">
+    <h2>Последние матчи</h2>
+    <p>История завершённых матчей игрока</p>
+</section>
+
+{% if recent_matches %}
+    <div class="match-list">
+        {% for participation in recent_matches %}
+            <article class="match-card">
+                <div>
+                    <h3>Матч #{{ participation.match.match_id }}</h3>
+
+                    <p>
+                        {{ participation.match.ended_at|date:"d.m.Y H:i" }}
+                        · {{ participation.match.region.name }}
+                        · {{ participation.match.season.name }}
+                    </p>
+                </div>
+
+                <div class="match-result">
+                    <span class="
+                        {% if participation.result == 'Победа' %}
+                            success-text
+                        {% elif participation.result == 'Поражение' %}
+                            danger-text
+                        {% endif %}
+                    ">
+                        {{ participation.result }}
+                    </span>
+
+                    <span>
+                        Сторона {{ participation.side_number }}
+                    </span>
+                </div>
+
+                <div class="rating-change">
+                    {% if participation.rating_change != None %}
+                        {% if participation.rating_change > 0 %}
+                            <span class="success-text">
+                                +{{ participation.rating_change|floatformat:3 }}
+                            </span>
+                        {% else %}
+                            <span>
+                                {{ participation.rating_change|floatformat:3 }}
+                            </span>
+                        {% endif %}
+                    {% else %}
+                        —
+                    {% endif %}
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="account-panel">
+        <p>Игрок пока не участвовал в завершённых матчах.</p>
+    </div>
+{% endif %}
+
+{% if is_own_profile %}
+    <section class="account-panel">
+        <h2>Настройки аккаунта</h2>
+        <a class="action-button"
+           href="{% url 'accounts:password_change' %}">
+            Сменить пароль
+        </a>
+    </section>
+{% endif %}
+
+{% endblock %}

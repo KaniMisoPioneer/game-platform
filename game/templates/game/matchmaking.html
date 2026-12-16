@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Подбор матча{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <div>
+        <h1>Подбор матча</h1>
+        <p>Найдите соперников и сыграйте рейтинговый матч 5 на 5.</p>
+    </div>
+</section>
+
+{% if active_participation %}
+    <section class="card">
+        <h2>Вы уже участвуете в матче</h2>
+        <p>Матч #{{ active_participation.match_id }} находится в процессе.</p>
+        <a class="action-button"
+           href="{% url 'game:match_detail' active_participation.match_id %}">
+            Открыть матч
+        </a>
+    </section>
+
+{% elif queue_entry %}
+    <section class="card matchmaking-status">
+        <h2>Вы находитесь в очереди</h2>
+        <p>Регион: {{ queue_entry.region.name }}</p>
+        <p>Пинг: {{ queue_entry.max_ping_ms }} мс</p>
+        <p>Рейтинг при входе: {{ queue_entry.rating_at_entry|floatformat:1 }}</p>
+        <p>В очереди с {{ queue_entry.queued_at|date:"H:i:s" }}</p>
+
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="leave">
+            <button type="submit" class="danger-button">
+                Покинуть очередь
+            </button>
+        </form>
+
+        <script>
+            setTimeout(() => {
+                window.location.reload();
+            }, 5000);
+        </script>
+    </section>
+
+{% else %}
+    <section class="card">
+        <h2>Начать поиск матча</h2>
+
+        <form method="post" class="matchmaking-form">
+            {% csrf_token %}
+
+            <input type="hidden" name="action" value="join">
+
+            <div class="form-group">
+                <label for="region">Регион</label>
+                <select name="region" id="region" required>
+                    {% for region in regions %}
+                        <option value="{{ region.pk }}">
+                            {{ region.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="ping_ms">Максимальный пинг (мс)</label>
+                <input
+                    type="number"
+                    name="ping_ms"
+                    id="ping_ms"
+                    min="1"
+                    max="100"
+                    value="50"
+                    required
+                >
+            </div>
+
+            <button type="submit" class="action-button">
+                Найти матч
+            </button>
+        </form>
+    </section>
+{% endif %}
+{% endblock %}

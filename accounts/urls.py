@@ -28,6 +28,12 @@ urlpatterns = [
         ),
         name="password_change_done"
     ),
+    path("profile/", views.my_profile_view, name="my_profile"),
+    path(
+        "players/<int:player_id>/",
+        views.player_profile_view,
+        name="player_profile"
+    ),
     path(
         "players/<int:player_id>/block/",
         views.block_player_view,

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Матчи{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <div>
+        <h1>Матчи</h1>
+        <p>История рейтинговых матчей платформы.</p>
+    </div>
+</section>
+
+<section class="card">
+    <h2>Фильтры</h2>
+
+    <form method="get" class="filter-form">
+        <div class="form-group">
+            <label for="status">Статус</label>
+            <select name="status" id="status">
+                <option value="">Все статусы</option>
+                {% for value, label in statuses %}
+                    <option value="{{ value }}"
+                        {% if selected_status == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="season">Сезон</label>
+            <select name="season" id="season">
+                <option value="">Все сезоны</option>
+                {% for season in seasons %}
+                    <option value="{{ season.pk }}"
+                        {% if selected_season == season.pk|stringformat:"s" %}selected{% endif %}>
+                        {{ season.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="region">Регион</label>
+            <select name="region" id="region">
+                <option value="">Все регионы</option>
+                {% for region in regions %}
+                    <option value="{{ region.pk }}"
+                        {% if selected_region == region.pk|stringformat:"s" %}selected{% endif %}>
+                        {{ region.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="ordering">Сортировка</label>
+            <select name="ordering" id="ordering">
+                <option value="-created_at"
+                    {% if selected_ordering == "-created_at" %}selected{% endif %}>
+                    Сначала новые
+                </option>
+                <option value="created_at"
+                    {% if selected_ordering == "created_at" %}selected{% endif %}>
+                    Сначала старые
+                </option>
+            </select>
+        </div>
+
+        <button type="submit" class="action-button">
+            Применить
+        </button>
+    </form>
+</section>
+
+<section class="card">
+    <h2>Список матчей</h2>
+
+    {% for match in page_obj %}
+        <a class="match-card match-link"
+           href="{% url 'game:match_detail' match.pk %}">
+
+            <div>
+                <strong>Матч #{{ match.pk }}</strong>
+                <span>{{ match.season.name }} · {{ match.region.name }}</span>
+            </div>
+
+            <div>
+                <span>
+                    {% if match.status == "COMPLETED" %}
+                        Завершён
+                    {% elif match.status == "IN_PROGRESS" %}
+                        Идёт
+                    {% elif match.status == "SCHEDULED" %}
+                        Ожидает начала
+                    {% else %}
+                        Отменён
+                    {% endif %}
+                </span>
+
+                {% if match.status == "COMPLETED" %}
+                    <span>
+                        {% if match.winner_side %}
+                            Победила сторона {{ match.winner_side }}
+                        {% else %}
+                            Ничья
+                        {% endif %}
+                    </span>
+                {% endif %}
+            </div>
+
+            <span>{{ match.created_at|date:"d.m.Y H:i" }}</span>
+        </a>
+    {% empty %}
+        <p>Матчи не найдены.</p>
+    {% endfor %}
+
+    <div class="pagination">
+        {% if page_obj.has_previous %}
+            <a href="?{{ request.GET.urlencode }}&page=1">Первая</a>
+            <a href="?{{ request.GET.urlencode }}&page={{ page_obj.previous_page_number }}">
+                Назад
+            </a>
+        {% endif %}
+
+        <span>
+            Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}
+        </span>
+
+        {% if page_obj.has_next %}
+            <a href="?{{ request.GET.urlencode }}&page={{ page_obj.next_page_number }}">
+                Вперёд
+            </a>
+            <a href="?{{ request.GET.urlencode }}&page={{ page_obj.paginator.num_pages }}">
+                Последняя
+            </a>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

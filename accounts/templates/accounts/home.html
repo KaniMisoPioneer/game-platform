@@ -1,23 +1,75 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <title>Главная</title>
-</head>
-<body>
-    <h1>Добро пожаловать, {{ user.username }}!</h1>
+{% extends "base.html" %}
 
-    <p>Вы успешно авторизованы.</p>
+{% block title %}Главная — Game Platform{% endblock %}
 
-    <p>
-        <a href="{% url 'accounts:password_change' %}">
-            Сменить пароль
+{% block content %}
+<section class="welcome-panel">
+    <div>
+        <p class="eyebrow">ИГРОВАЯ ПЛАТФОРМА</p>
+
+        <h1>Добро пожаловать, {{ user.username }}!</h1>
+
+        <p class="lead">
+            Подбирай соперников, участвуй в командных матчах
+            5 на 5 и развивай свой рейтинг.
+        </p>
+    </div>
+
+    <div class="avatar">
+        {{ user.username|first|upper }}
+    </div>
+</section>
+
+<section class="section-heading">
+    <h2>Игровой центр</h2>
+    <p>Основные возможности платформы</p>
+</section>
+
+<div class="dashboard-grid">
+    <article class="dashboard-card">
+        <div class="card-icon">👤</div>
+        <h3>Профиль игрока</h3>
+        <p>
+            Просмотр рейтинга, статистики и истории
+            сыгранных матчей.
+        </p>
+        <a class="action-button" href="{% url 'accounts:my_profile' %}">
+            Открыть профиль
         </a>
+    </article>
+
+    <article class="dashboard-card">
+        <div class="card-icon">⚔️</div>
+        <h3>Матчи</h3>
+        <p>Просмотр истории матчей, результатов и составов игроков.</p>
+
+        <a href="{% url 'game:match_list' %}" class="action-button">
+            Смотреть матчи
+        </a>
+    </article>
+
+    <article class="dashboard-card">
+        <div class="card-icon">🎮</div>
+        <h3>Подбор игроков</h3>
+        <p>
+            Поиск девяти игроков для формирования
+            сбалансированного матча 5 на 5.
+        </p>
+        <a href="{% url 'game:matchmaking' %}" class="action-button">
+            Найти матч
+        </a>
+    </article>
+</div>
+
+<section class="account-panel">
+    <h2>Учётная запись</h2>
+    <p>
+        Вы вошли как <strong>{{ user.username }}</strong>.
+        Вы можете изменить пароль своей учётной записи.
     </p>
 
-    <form method="post" action="{% url 'accounts:logout' %}">
-        {% csrf_token %}
-        <button type="submit">Выйти</button>
-    </form>
-</body>
-</html>
+    <a class="action-button" href="{% url 'accounts:password_change' %}">
+        Сменить пароль
+    </a>
+</section>
+{% endblock %}
