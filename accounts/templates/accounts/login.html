@@ -1,27 +1,29 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <title>Вход</title>
-</head>
-<body>
-    <h1>Вход</h1>
+{% extends "base.html" %}
 
-    {% if messages %}
-        {% for message in messages %}
-            <p>{{ message }}</p>
-        {% endfor %}
-    {% endif %}
+{% block title %}Вход{% endblock %}
 
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Войти</button>
-    </form>
+{% block content %}
+<div class="auth-container">
+    <div class="card auth-card">
+        <h1>Вход в аккаунт</h1>
+        <p class="muted-text">Введите свои данные для продолжения.</p>
 
-    <p>
-        Нет аккаунта?
-        <a href="{% url 'accounts:register' %}">Зарегистрироваться</a>
-    </p>
-</body>
-</html>
+        {% if messages %}
+            {% for message in messages %}
+                <p class="message">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+
+        <form method="post" class="auth-form">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="primary-button">Войти</button>
+        </form>
+
+        <p class="auth-footer">
+            Нет аккаунта?
+            <a href="{% url 'accounts:register' %}">Зарегистрироваться</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

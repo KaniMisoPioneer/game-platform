@@ -12,6 +12,13 @@ from django.views.decorators.http import require_http_methods
 from .models import QueueEntry, MatchParticipant
 from .services.matchmaking import join_queue, leave_queue
 
+from django.db import IntegrityError, transaction
+from django.views.decorators.http import require_POST
+from .forms import SeasonForm
+from accounts.permissions import role_required
+
+from .services.seasons import activate_season, complete_season
+
 def match_list_view(request):
     matches = Match.objects.select_related(
         "season",
@@ -159,3 +166,56 @@ def matchmaking_view(request):
             "active_participation": active_participation,
         }
     )
+
+@role_required("ADMINISTRATOR")
+@require_http_methods(["GET", "POST"])
+def admin_seasons_view(request):
+    if request.method == "POST":
+        form = SeasonForm(request.POST)
+
+        if form.is_valid():
+            season = form.save(commit=False)
+            season.status = Season.Status.PLANNED
+            season.save()
+
+            messages.success(
+                request,
+                f"Сезон «{season.name}» создан."
+            )
+            return redirect("game:admin_seasons")
+    else:
+        form = SeasonForm()
+
+    return render(request, "game/admin_seasons.html", {
+        "form": form,
+        "seasons": Season.objects.all().order_by("-start_date"),
+    })
+
+@role_required("ADMINISTRATOR")
+@require_POST
+def change_season_status_view(request, season_id):
+    new_status = request.POST.get("status")
+
+    try:
+        if new_status == Season.Status.ACTIVE:
+            season = activate_season(season_id)
+            messages.success(
+                request,
+                f"Сезон «{season.name}» активирован. "
+                "Предыдущий сезон завершён, рейтинги перенесены."
+            )
+
+        elif new_status == Season.Status.COMPLETED:
+            season = complete_season(season_id)
+            messages.success(
+                request,
+                f"Сезон «{season.name}» завершён."
+            )
+
+        else:
+            messages.error(request, "Некорректный статус сезона.")
+
+    except ValueError as error:
+        messages.error(request, str(error))
+
+    return redirect("game:admin_seasons")

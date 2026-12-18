@@ -1,21 +1,25 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <title>Регистрация</title>
-</head>
-<body>
-    <h1>Регистрация</h1>
+{% extends "base.html" %}
 
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Зарегистрироваться</button>
-    </form>
+{% block title %}Регистрация{% endblock %}
 
-    <p>
-        Уже есть аккаунт?
-        <a href="{% url 'accounts:login' %}">Войти</a>
-    </p>
-</body>
-</html>
+{% block content %}
+<div class="auth-container">
+    <div class="card auth-card">
+        <h1>Создание аккаунта</h1>
+        <p class="muted-text">Заполните данные, чтобы зарегистрироваться.</p>
+
+        <form method="post" class="auth-form">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="primary-button">
+                Зарегистрироваться
+            </button>
+        </form>
+
+        <p class="auth-footer">
+            Уже есть аккаунт?
+            <a href="{% url 'accounts:login' %}">Войти</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

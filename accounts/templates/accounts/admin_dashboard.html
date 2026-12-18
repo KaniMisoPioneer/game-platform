@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Панель управления{% endblock %}
+
+{% block content %}
+<div class="admin-page">
+    <a href="{% url 'accounts:admin_players' %}" class="primary-button">
+        Управление игроками
+    </a>
+
+    <div class="page-header">
+        <h1>
+            {% if is_admin %}
+                Панель администратора
+            {% else %}
+                Панель модератора
+            {% endif %}
+        </h1>
+        <p class="muted-text">
+            Обзор состояния игровой платформы.
+        </p>
+    </div>
+
+    <div class="admin-stats-grid">
+        <div class="card admin-stat-card">
+            <span class="admin-stat-label">Всего игроков</span>
+            <strong class="admin-stat-value">{{ players_count }}</strong>
+        </div>
+
+        <div class="card admin-stat-card">
+            <span class="admin-stat-label">Заблокировано</span>
+            <strong class="admin-stat-value">{{ blocked_players_count }}</strong>
+        </div>
+
+        <div class="card admin-stat-card">
+            <span class="admin-stat-label">Всего матчей</span>
+            <strong class="admin-stat-value">{{ matches_count }}</strong>
+        </div>
+
+        <div class="card admin-stat-card">
+            <span class="admin-stat-label">Идёт сейчас</span>
+            <strong class="admin-stat-value">{{ active_matches_count }}</strong>
+        </div>
+
+        <div class="card admin-stat-card">
+            <span class="admin-stat-label">Завершено</span>
+            <strong class="admin-stat-value">{{ completed_matches_count }}</strong>
+        </div>
+
+        <div class="card admin-stat-card">
+            <span class="admin-stat-label">В очереди</span>
+            <strong class="admin-stat-value">{{ waiting_players_count }}</strong>
+        </div>
+    </div>
+
+    {% if is_admin %}
+        <a href="{% url 'game:admin_seasons' %}" class="primary-button">
+            Управление сезонами
+        </a>
+    {% endif %}
+
+    <section class="admin-section">
+        <div class="admin-section-header">
+            <h2>Активные матчи</h2>
+            <a href="{% url 'game:match_list' %}">Все матчи</a>
+        </div>
+
+        <div class="card admin-match-list">
+            {% for match in active_matches %}
+                <div class="admin-match-row">
+                    <div>
+                        <strong>Матч #{{ match.pk }}</strong>
+                        <span class="muted-text">
+                            {{ match.region.name }} · {{ match.season.name }}
+                        </span>
+                    </div>
+
+                    <a href="{% url 'game:match_detail' match.pk %}">
+                        Подробнее
+                    </a>
+                </div>
+            {% empty %}
+                <p class="muted-text">
+                    Сейчас нет активных матчей.
+                </p>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

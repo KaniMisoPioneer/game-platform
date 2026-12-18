@@ -44,4 +44,15 @@ urlpatterns = [
         views.assign_role_view,
         name="assign_role"
     ),
+    path(
+        "admin/",
+        views.admin_dashboard_view,
+        name="admin_dashboard"
+    ),
+    path("admin/players/", views.admin_players_view, name="admin_players"),
+    path(
+        "admin/players/<int:player_id>/role/",
+        views.manage_player_role_view,
+        name="manage_player_role"
+    ),
 ]

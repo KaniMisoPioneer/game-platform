@@ -12,4 +12,14 @@ urlpatterns = [
         name="match_detail"
     ),
     path("matchmaking/", views.matchmaking_view, name="matchmaking"),
+    path(
+        "admin/seasons/",
+        views.admin_seasons_view,
+        name="admin_seasons",
+    ),
+    path(
+        "admin/seasons/<int:season_id>/status/",
+        views.change_season_status_view,
+        name="change_season_status",
+    ),
 ]
