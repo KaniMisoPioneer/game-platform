@@ -39,6 +39,16 @@
                                 {% endif %}
                         {% endfor %}
 
+                        {% if user.is_authenticated %}
+                            {% for player_role in user.playerrole_set.all %}
+                                {% if player_role.role.name == "ADMINISTRATOR" %}
+                                    <a class="nav-button" href="{% url 'analytics:dashboard' %}">
+                                        Аналитика
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+                        {% endif %}
+
                         <a class="nav-link" href="{% url 'accounts:password_change' %}">
                             Пароль
                         </a>

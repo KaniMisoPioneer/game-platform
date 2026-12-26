@@ -1,0 +1,141 @@
+
+{% extends "base.html" %}
+
+{% block title %}Аналитика{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Аналитика</h1>
+    <p>Статистика игроков и игровых сезонов.</p>
+</div>
+
+<div class="card">
+    <h2>Выбор сезона</h2>
+
+    <form method="get">
+        <select name="season">
+            {% for item in seasons %}
+                <option
+                    value="{{ item.pk }}"
+                    {% if selected_season.pk == item.pk %}selected{% endif %}
+                >
+                    {{ item.name }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <button type="submit" class="primary-button">
+            Показать
+        </button>
+    </form>
+</div>
+
+{% if selected_season and metrics %}
+    <div class="card">
+        <h2>{{ selected_season.name }}</h2>
+
+        <div class="dashboard-grid">
+            <div class="dashboard-card">
+                <span>Завершённые матчи</span>
+                <strong>{{ metrics.completed_matches }}</strong>
+            </div>
+
+            <div class="dashboard-card">
+                <span>Win rate</span>
+                <strong>
+                    {% if metrics.win_rate != None %}
+                        {{ metrics.win_rate }}%
+                    {% else %}
+                        —
+                    {% endif %}
+                </strong>
+            </div>
+
+            <div class="dashboard-card">
+                <span>Среднее изменение рейтинга</span>
+                <strong>
+                    {% if metrics.avg_rating_change != None %}
+                        {{ metrics.avg_rating_change }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </strong>
+            </div>
+        </div>
+    </div>
+{% else %}
+    <div class="card">
+        <p>Нет доступных данных для выбранного сезона.</p>
+    </div>
+{% endif %}
+
+<div class="card">
+    <h2>Обновление данных</h2>
+
+    <p>
+        Обновите материализованное представление,
+        чтобы получить актуальную статистику.
+    </p>
+
+    <form method="post" action="{% url 'analytics:refresh' %}">
+        {% csrf_token %}
+        <button type="submit" class="primary-button">
+            Обновить аналитику
+        </button>
+        <a
+            href="{% url 'analytics:export_csv' %}?season={{ selected_season.pk }}"
+            class="primary-button"
+        >
+            Экспорт CSV
+        </a>
+        <a
+            href="{% url 'analytics:export_pdf' %}?season={{ selected_season.pk }}"
+            class="primary-button"
+        >
+            Экспорт PDF
+        </a>
+    </form>
+</div>
+
+
+<div class="card">
+    <h2>Топ-10 игроков сезона</h2>
+
+    {% if leaderboard %}
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Место</th>
+                        <th>Игрок</th>
+                        <th>Рейтинг</th>
+                        <th>Матчи</th>
+                        <th>Win rate</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for player in leaderboard %}
+                        <tr>
+                            <td>{{ player.position }}</td>
+                            <td>{{ player.display_name }}</td>
+                            <td>{{ player.conservative_rating|floatformat:1 }}</td>
+                            <td>{{ player.matches_played }}</td>
+                            <td>
+                                {% if player.win_rate != None %}
+                                    {{ player.win_rate }}%
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>Нет данных для построения рейтинга.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
