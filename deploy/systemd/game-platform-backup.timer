@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Game Platform Database Backup
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+Unit=game-platform-backup.service
+
+[Install]
+WantedBy=timers.target

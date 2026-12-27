@@ -1,0 +1,9 @@
+[Unit]
+Description=Game Platform PostgreSQL Backup
+After=network.target postgresql.service
+
+[Service]
+Type=oneshot
+User=kmpnr
+WorkingDirectory=/home/kmpnr/Projects/game-platform
+ExecStart=/home/kmpnr/Projects/game-platform/.venv/bin/python manage.py create_backup --type AUTO

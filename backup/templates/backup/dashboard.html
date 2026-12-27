@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Резервное копирование{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Резервное копирование</h1>
+    <p>Создание копий и просмотр истории операций.</p>
+</div>
+
+<div class="card">
+    <h2>Создать резервную копию</h2>
+
+    <form method="post" action="{% url 'backup:create' %}">
+        {% csrf_token %}
+        <button type="submit">Создать копию</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>История резервного копирования</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Тип</th>
+                <th>Статус</th>
+                <th>Дата создания</th>
+                <th>Размер</th>
+                <th>Файл удалён</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for record in records %}
+            <tr>
+                <td>{{ record.id }}</td>
+                <td>{{ record.get_backup_type_display }}</td>
+                <td>{{ record.get_status_display }}</td>
+                <td>{{ record.started_at|date:"d.m.Y H:i:s" }}</td>
+                <td>
+                    {% if record.file_size %}
+                        {{ record.file_size|filesizeformat }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
+                <td>{{ record.file_deleted|yesno:"Да,Нет" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6">Записей пока нет.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

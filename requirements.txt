@@ -7,3 +7,4 @@ sqlparse==0.6.1
 Faker==40.69.0
 trueskill==0.4.5
 reportlab
+paramiko
