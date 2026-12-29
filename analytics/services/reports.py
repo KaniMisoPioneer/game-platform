@@ -390,3 +390,27 @@ def refresh_player_analytics():
             "REFRESH MATERIALIZED VIEW CONCURRENTLY "
             "mv_player_season_analytics"
         )
+
+def get_match_result_distribution(season_id):
+    """Распределение результатов завершённых матчей сезона."""
+    sql = """
+        SELECT
+            COUNT(*) FILTER (
+                WHERE winner_side = 1
+            ) AS side_1_wins,
+
+            COUNT(*) FILTER (
+                WHERE winner_side = 2
+            ) AS side_2_wins,
+
+            COUNT(*) FILTER (
+                WHERE winner_side IS NULL
+            ) AS draws
+
+        FROM "match"
+        WHERE season_id = %s
+            AND status = 'COMPLETED'
+    """
+
+    result = fetch_all(sql, (season_id,))
+    return result[0]

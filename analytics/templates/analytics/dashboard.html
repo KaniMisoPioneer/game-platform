@@ -69,6 +69,8 @@
     </div>
 {% endif %}
 
+
+
 <div class="card">
     <h2>Обновление данных</h2>
 
@@ -97,45 +99,119 @@
     </form>
 </div>
 
+<div class="card">
+    <h2>Динамика завершённых матчей</h2>
+
+    {% if activity_chart %}
+        <svg
+            viewBox="0 0 720 260"
+            width="100%"
+            role="img"
+            aria-label="Динамика завершённых матчей по датам"
+        >
+            <line
+                x1="45" y1="20"
+                x2="45" y2="215"
+                stroke="currentColor"
+                opacity="0.4"
+            />
+
+            <line
+                x1="45" y1="215"
+                x2="700" y2="215"
+                stroke="currentColor"
+                opacity="0.4"
+            />
+
+            <polyline
+                points="{{ activity_chart.polyline }}"
+                fill="none"
+                stroke="#4285f4"
+                stroke-width="3"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+            />
+
+            {% for point in activity_chart.points %}
+                <circle
+                    cx="{{ point.x }}"
+                    cy="{{ point.y }}"
+                    r="4"
+                    fill="#4285f4"
+                />
+
+                {% if point.show_label %}
+                    <text
+                        x="{{ point.x }}"
+                        y="240"
+                        font-size="11"
+                        text-anchor="middle"
+                        fill="currentColor"
+                    >
+                        {{ point.label }}
+                    </text>
+                {% endif %}
+            {% endfor %}
+        </svg>
+
+        <p>Максимальное количество матчей за день: {{ activity_chart.max_value }}</p>
+    {% else %}
+        <p>Нет данных о завершённых матчах.</p>
+    {% endif %}
+</div>
 
 <div class="card">
-    <h2>Топ-10 игроков сезона</h2>
+    <h2>Распределение результатов</h2>
 
-    {% if leaderboard %}
-        <div class="table-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Место</th>
-                        <th>Игрок</th>
-                        <th>Рейтинг</th>
-                        <th>Матчи</th>
-                        <th>Win rate</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for player in leaderboard %}
-                        <tr>
-                            <td>{{ player.position }}</td>
-                            <td>{{ player.display_name }}</td>
-                            <td>{{ player.conservative_rating|floatformat:1 }}</td>
-                            <td>{{ player.matches_played }}</td>
-                            <td>
-                                {% if player.win_rate != None %}
-                                    {{ player.win_rate }}%
-                                {% else %}
-                                    —
-                                {% endif %}
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    {% if result_chart %}
+        <div style="display: flex; width: 100%; height: 28px; overflow: hidden; border-radius: 6px;">
+            {% for item in result_chart %}
+                <div
+                    style="width: {{ item.percentage }}%; background: {{ item.color }};"
+                    title="{{ item.label }}: {{ item.value }}"
+                ></div>
+            {% endfor %}
         </div>
+
+        <div style="margin-top: 16px;">
+            {% for item in result_chart %}
+                <p style="display: flex; align-items: center; gap: 8px;">
+                    <span
+                        style="display: inline-block; width: 12px; height: 12px; background: {{ item.color }}; border-radius: 3px;"
+                    ></span>
+
+                    {{ item.label }}:
+                    <strong>{{ item.value }}</strong>
+                    ({{ item.percentage }}%)
+                </p>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p>Нет данных о результатах матчей.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Рейтинг игроков — топ-10</h2>
+
+    {% if rating_chart %}
+        {% for player in rating_chart %}
+            <div style="margin-bottom: 14px;">
+                <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px;">
+                    <span>{{ player.label }}</span>
+                    <strong>{{ player.value }}</strong>
+                </div>
+
+                <div style="height: 12px; background: var(--border-color, #ddd); border-radius: 6px; overflow: hidden;">
+                    <div
+                        style="width: {{ player.width }}%; height: 100%; background: #4285f4; border-radius: 6px;"
+                    ></div>
+                </div>
+            </div>
+        {% endfor %}
     {% else %}
         <p>Нет данных для построения рейтинга.</p>
     {% endif %}
 </div>
-{% endblock %}
 
+{% endblock %}
